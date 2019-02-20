@@ -16,3 +16,4 @@ pipelines:
           - bash ./gradlew jar
         artifacts:
           - build/libs/*.jar
+          - build/reports/**
