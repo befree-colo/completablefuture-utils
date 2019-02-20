@@ -14,4 +14,5 @@ pipelines:
           # You must commit the Gradle wrapper to your repository
           # https://docs.gradle.org/current/userguide/gradle_wrapper.html
           - bash ./gradlew jar
-
+        artifacts:
+          - build/libs/*.jar
