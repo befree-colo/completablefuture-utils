@@ -16,7 +16,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class CompletableFutureScheduledExecutorImplTest {
+class CompletableFutureScheduledExecutorServiceImplTest {
 
     private static final long SCHEDULE_DELAY = 1L;
 
