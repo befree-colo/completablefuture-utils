@@ -12,45 +12,35 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class CompletableFutureScheduledExecutorServiceImplTest {
 
-    private static final long SCHEDULE_DELAY_MS = 123L;
-    private static final long SCHEDULE_PERIOD_MS = 456L;
-    private static final long SCHED_FUTURE_DELAY = 5L;
-
-    private CompletableFutureScheduledExecutorServiceImpl classUnderTest;
+    private CompletableFutureExecutorServiceImpl classUnderTest;
 
     @Mock
-    private ScheduledExecutorService mockSchedExecSvc;
+    private ExecutorService mockExecSvc;
 
     @BeforeEach
     void runBeforeEach() {
-        classUnderTest = new CompletableFutureScheduledExecutorServiceImpl(mockSchedExecSvc);
+        classUnderTest = new CompletableFutureExecutorServiceImpl(mockExecSvc);
     }
 
     @Test
-    void testScheduleWithRunnable() throws Exception {
+    void testSubmitWithRunnable() throws Exception {
         AtomicBoolean hasRun = new AtomicBoolean(false);
 
-        ScheduledFuture mockSchedFuture = mock(ScheduledFuture.class);
-        when(mockSchedFuture.getDelay(TimeUnit.SECONDS)).thenReturn(SCHED_FUTURE_DELAY);
-        doReturn(mockSchedFuture).when(mockSchedExecSvc).schedule(any(Runnable.class), eq(SCHEDULE_DELAY_MS), eq(TimeUnit.MILLISECONDS));
+        Future mockFuture = mock(Future.class);
+        doReturn(mockFuture).when(mockExecSvc).submit(any(Runnable.class));
 
         // run the method under test
-        ScheduledCompletableFuture<Void> completableFuture = classUnderTest.schedule(
-                () -> hasRun.set(true),
-                SCHEDULE_DELAY_MS, TimeUnit.MILLISECONDS);
-
-        // verify the delay is coming through
-        assertEquals(SCHED_FUTURE_DELAY, completableFuture.getDelay(TimeUnit.SECONDS));
+        CompletableFuture<?> completableFuture = classUnderTest.submit(
+                () -> hasRun.set(true));
 
         // capture the Runnable
         ArgumentCaptor<Runnable> runnableArgumentCaptor = ArgumentCaptor.forClass(Runnable.class);
-        verify(mockSchedExecSvc).schedule(runnableArgumentCaptor.capture(), eq(SCHEDULE_DELAY_MS), eq(TimeUnit.MILLISECONDS));
+        verify(mockExecSvc).submit(runnableArgumentCaptor.capture());
 
         assertFalse(completableFuture.isDone(), "future shouldn't be done yet");
         assertFalse(hasRun.get(), "runnable shouldn't be done yet");
@@ -65,21 +55,20 @@ class CompletableFutureScheduledExecutorServiceImplTest {
     }
 
     @Test
-    void testCancelingScheduleWithRunnable() {
+    void testCancelingSubmitWithRunnable() {
         AtomicBoolean hasRun = new AtomicBoolean(false);
 
-        ScheduledFuture mockSchedFuture = mock(ScheduledFuture.class);
-        when(mockSchedFuture.cancel(true)).thenReturn(true);
-        doReturn(mockSchedFuture).when(mockSchedExecSvc).schedule(any(Runnable.class), eq(SCHEDULE_DELAY_MS), eq(TimeUnit.MILLISECONDS));
+        Future mockFuture = mock(Future.class);
+        when(mockFuture.cancel(true)).thenReturn(true);
+        doReturn(mockFuture).when(mockExecSvc).submit(any(Runnable.class));
 
         // run the method under test
-        ScheduledCompletableFuture<Void> completableFuture = classUnderTest.schedule(
-                () -> hasRun.set(true),
-                SCHEDULE_DELAY_MS, TimeUnit.MILLISECONDS);
+        CompletableFuture<?> completableFuture = classUnderTest.submit(
+                () -> hasRun.set(true));
 
         // capture the Runnable
         ArgumentCaptor<Runnable> runnableArgumentCaptor = ArgumentCaptor.forClass(Runnable.class);
-        verify(mockSchedExecSvc).schedule(runnableArgumentCaptor.capture(), eq(SCHEDULE_DELAY_MS), eq(TimeUnit.MILLISECONDS));
+        verify(mockExecSvc).submit(runnableArgumentCaptor.capture());
 
         assertFalse(completableFuture.isDone(), "future shouldn't be done yet");
         assertFalse(hasRun.get(), "runnable shouldn't be done yet");
@@ -88,7 +77,7 @@ class CompletableFutureScheduledExecutorServiceImplTest {
         assertTrue(completableFuture.cancel(true), "cancel should have been successful");
 
         // verify that the cancel trickles down
-        verify(mockSchedFuture).cancel(true);
+        verify(mockFuture).cancel(true);
 
         // verify everything is done now, the get will timeout if it wasn't completed
         assertTrue(completableFuture.isCancelled(), "future should have been cancelled");
@@ -98,18 +87,18 @@ class CompletableFutureScheduledExecutorServiceImplTest {
     }
 
     @Test
-    void testScheduleWithRunnableThatHasError() {
-        ScheduledFuture mockSchedFuture = mock(ScheduledFuture.class);
-        doReturn(mockSchedFuture).when(mockSchedExecSvc).schedule(any(Runnable.class), eq(SCHEDULE_DELAY_MS), eq(TimeUnit.MILLISECONDS));
+    void testSubmitWithRunnableThatHasException() {
+        Future mockFuture = mock(Future.class);
+        doReturn(mockFuture).when(mockExecSvc).submit(any(Runnable.class));
 
         // run the method under test
-        ScheduledCompletableFuture<Void> completableFuture = classUnderTest.schedule((Runnable) () -> {
+        CompletableFuture<?> completableFuture = classUnderTest.submit((Runnable) () -> {
             throw new IllegalStateException("test");
-        }, SCHEDULE_DELAY_MS, TimeUnit.MILLISECONDS);
+        });
 
         // capture the Runnable
         ArgumentCaptor<Runnable> runnableArgumentCaptor = ArgumentCaptor.forClass(Runnable.class);
-        verify(mockSchedExecSvc).schedule(runnableArgumentCaptor.capture(), eq(SCHEDULE_DELAY_MS), eq(TimeUnit.MILLISECONDS));
+        verify(mockExecSvc).submit(runnableArgumentCaptor.capture());
 
         assertFalse(completableFuture.isDone(), "future shouldn't be done yet");
 
@@ -130,26 +119,22 @@ class CompletableFutureScheduledExecutorServiceImplTest {
     }
 
     @Test
-    void testScheduleWithCallable() throws Exception {
+    void testSubmitWithCallable() throws Exception {
         AtomicBoolean hasRun = new AtomicBoolean(false);
         String expectedResult = "Test";
 
-        ScheduledFuture mockSchedFuture = mock(ScheduledFuture.class);
-        when(mockSchedFuture.getDelay(TimeUnit.SECONDS)).thenReturn(SCHED_FUTURE_DELAY);
-        doReturn(mockSchedFuture).when(mockSchedExecSvc).schedule(any(Callable.class), eq(SCHEDULE_DELAY_MS), eq(TimeUnit.MILLISECONDS));
+        Future mockFuture = mock(Future.class);
+        doReturn(mockFuture).when(mockExecSvc).submit(any(Callable.class));
 
         // run the method under test
-        ScheduledCompletableFuture<String> completableFuture = classUnderTest.schedule(() -> {
+        CompletableFuture<String> completableFuture = classUnderTest.submit(() -> {
             hasRun.set(true);
             return expectedResult;
-        }, SCHEDULE_DELAY_MS, TimeUnit.MILLISECONDS);
-
-        // verify the delay is coming through
-        assertEquals(SCHED_FUTURE_DELAY, completableFuture.getDelay(TimeUnit.SECONDS));
+        });
 
         // capture the Runnable
         ArgumentCaptor<Callable<String>> callableArgumentCaptor = ArgumentCaptor.forClass(Callable.class);
-        verify(mockSchedExecSvc).schedule(callableArgumentCaptor.capture(), eq(SCHEDULE_DELAY_MS), eq(TimeUnit.MILLISECONDS));
+        verify(mockExecSvc).submit(callableArgumentCaptor.capture());
 
         assertFalse(completableFuture.isDone(), "future shouldn't be done yet");
         assertFalse(hasRun.get(), "callable shouldn't be done yet");
@@ -166,18 +151,18 @@ class CompletableFutureScheduledExecutorServiceImplTest {
     }
 
     @Test
-    void testScheduleWithCallableThatHasException() {
-        ScheduledFuture mockSchedFuture = mock(ScheduledFuture.class);
-        doReturn(mockSchedFuture).when(mockSchedExecSvc).schedule(any(Callable.class), eq(SCHEDULE_DELAY_MS), eq(TimeUnit.MILLISECONDS));
+    void testSubmitWithCallableThatHasException() {
+        Future mockFuture = mock(Future.class);
+        doReturn(mockFuture).when(mockExecSvc).submit(any(Callable.class));
 
         // run the method under test
-        ScheduledCompletableFuture<String> completableFuture = classUnderTest.schedule(() -> {
+        CompletableFuture<String> completableFuture = classUnderTest.submit(() -> {
             throw new IllegalStateException("test");
-        }, SCHEDULE_DELAY_MS, TimeUnit.MILLISECONDS);
+        });
 
         // capture the Runnable
         ArgumentCaptor<Callable<String>> callableArgumentCaptor = ArgumentCaptor.forClass(Callable.class);
-        verify(mockSchedExecSvc).schedule(callableArgumentCaptor.capture(), eq(SCHEDULE_DELAY_MS), eq(TimeUnit.MILLISECONDS));
+        verify(mockExecSvc).submit(callableArgumentCaptor.capture());
 
         assertFalse(completableFuture.isDone(), "future shouldn't be done yet");
 
@@ -197,43 +182,5 @@ class CompletableFutureScheduledExecutorServiceImplTest {
             assertEquals(ExecutionException.class, e.getClass(), "Not expected exception type");
             assertEquals(IllegalStateException.class, e.getCause().getClass(), "Cause not the expected type");
         }
-    }
-
-    @Test
-    void scheduleAtFixedRateWithRunnableThatHasException() {
-        AtomicBoolean hasRun = new AtomicBoolean(false);
-
-        ScheduledFuture mockSchedFuture = mock(ScheduledFuture.class);
-        when(mockSchedFuture.getDelay(TimeUnit.SECONDS)).thenReturn(SCHED_FUTURE_DELAY);
-        doReturn(mockSchedFuture).when(mockSchedExecSvc).scheduleAtFixedRate(any(Runnable.class),
-                eq(SCHEDULE_DELAY_MS), eq(SCHEDULE_PERIOD_MS), eq(TimeUnit.MILLISECONDS));
-
-        // run the method under test
-        ScheduledCompletableFuture<?> completableFuture = classUnderTest.scheduleAtFixedRate(() -> hasRun.set(true),
-                SCHEDULE_DELAY_MS, SCHEDULE_PERIOD_MS, TimeUnit.MILLISECONDS);
-
-        // verify the delay is coming through
-        assertEquals(SCHED_FUTURE_DELAY, completableFuture.getDelay(TimeUnit.SECONDS));
-
-        // capture the Runnable
-        ArgumentCaptor<Runnable> runnableArgumentCaptor = ArgumentCaptor.forClass(Runnable.class);
-        verify(mockSchedExecSvc).scheduleAtFixedRate(runnableArgumentCaptor.capture(), eq(SCHEDULE_DELAY_MS),
-                eq(SCHEDULE_PERIOD_MS), eq(TimeUnit.MILLISECONDS));
-
-        assertFalse(completableFuture.isDone(), "future shouldn't be done yet");
-        assertFalse(hasRun.get(), "callable shouldn't be done yet");
-
-        // pretend we're the executor and run the Runnable we captured earlier
-        runnableArgumentCaptor.getValue().run();
-
-        // verify everything is done now, the get will timeout if it wasn't completed
-        assertTrue(completableFuture.isDone(), "future should be done now");
-        assertFalse(completableFuture.isCancelled(), "shouldn't have canceled");
-        assertFalse(completableFuture.isCompletedExceptionally(), "shouldn't complete exceptionally");
-        assertTrue(hasRun.get(), "runnable should be done now");
-    }
-
-    @Test
-    void scheduleWithFixedDelay() {
     }
 }
