@@ -1,2 +1,2 @@
-# completablefuture-sched-exec
-Wraps a ScheduledExecutorService to return CompletableFutures
+# CompletableFutureScheduledExecutor
+This is a simple library that provides an easy way to

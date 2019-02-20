@@ -1,0 +1,16 @@
+plugins {
+    // Apply the java-library plugin to add support for Java Library
+    id 'java-library'
+    id 'idea'
+
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // Use JUnit test framework
+    testCompile 'org.mockito:mockito-junit-jupiter:2.24.5'
+    testCompile 'org.junit.jupiter:junit-jupiter-engine:5.4.0'
+}
