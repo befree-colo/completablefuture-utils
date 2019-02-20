@@ -13,7 +13,6 @@ pipelines:
         script: # Modify the commands below to build your repository.
           # You must commit the Gradle wrapper to your repository
           # https://docs.gradle.org/current/userguide/gradle_wrapper.html
-          - bash ./gradlew jar
+          - bash ./gradlew clean test jar
         artifacts:
-          - build/libs/*.jar
-          - build/reports/**
+          - build/libs/completablefuture-sched-exec.jar
