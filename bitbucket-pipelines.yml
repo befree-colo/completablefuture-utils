@@ -8,6 +8,7 @@ image: openjdk:8
 pipelines:
   default:
     - step:
+        name: Build and test
         caches:
           - gradle
         script: # Modify the commands below to build your repository.
@@ -15,5 +16,5 @@ pipelines:
           # https://docs.gradle.org/current/userguide/gradle_wrapper.html
           - bash ./gradlew clean test jacocoTestReport jar
         artifacts:
-          - build/libs/completablefuture-sched-exec.jar
+          - build/libs/*.jar
           - build/reports/**
