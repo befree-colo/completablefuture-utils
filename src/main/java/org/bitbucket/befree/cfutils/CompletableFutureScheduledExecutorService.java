@@ -1,7 +1,6 @@
 package org.bitbucket.befree.cfutils;
 
 import java.util.concurrent.Callable;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 
 /**

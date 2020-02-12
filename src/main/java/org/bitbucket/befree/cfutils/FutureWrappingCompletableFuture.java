@@ -1,9 +1,8 @@
 package org.bitbucket.befree.cfutils;
 
-import java.util.concurrent.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
 import java.util.function.Function;
-
-import static java.util.concurrent.TimeUnit.NANOSECONDS;
 
 /**
  * Allows adding a callback lambda when cancel is called

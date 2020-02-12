@@ -7,15 +7,25 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.concurrent.*;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class CompletableFutureScheduledExecutorServiceImplTest {
+class CompletableFutureExecutorServiceImplTest {
 
     private CompletableFutureExecutorServiceImpl classUnderTest;
 
@@ -38,7 +48,7 @@ class CompletableFutureScheduledExecutorServiceImplTest {
         CompletableFuture<?> completableFuture = classUnderTest.submit(
                 () -> hasRun.set(true));
 
-        // capture the Runnable
+        // capture the Runnable passed through
         ArgumentCaptor<Runnable> runnableArgumentCaptor = ArgumentCaptor.forClass(Runnable.class);
         verify(mockExecSvc).submit(runnableArgumentCaptor.capture());
 
@@ -51,6 +61,39 @@ class CompletableFutureScheduledExecutorServiceImplTest {
         // verify everything is done now, the get will timeout if it wasn't completed
         assertTrue(completableFuture.isDone(), "future should be done now");
         completableFuture.get(1, TimeUnit.MILLISECONDS);
+        assertTrue(hasRun.get(), "runnable should be done now");
+    }
+
+    @Test
+    void testSubmitWithRunnableAndResultArguments() throws Exception {
+
+        // used to verify that the Runnable was successfully run
+        final AtomicBoolean hasRun = new AtomicBoolean(false);
+
+        final String result = "result";
+
+        // In this case, the implementation doesn't actually call the ExecutableService#submit(Runnable, T) method
+        // instead it just passes the result back itself
+        final Future futureToReturn = CompletableFuture.completedFuture(result);
+        doReturn(futureToReturn).when(mockExecSvc).submit(any(Runnable.class));
+
+        // run the method under test
+        final CompletableFuture<String> completableFuture = classUnderTest.submit(() -> hasRun.set(true), result);
+
+        // capture the Runnable
+        final ArgumentCaptor<Runnable> runnableArgumentCaptor = ArgumentCaptor.forClass(Runnable.class);
+        verify(mockExecSvc).submit(runnableArgumentCaptor.capture());
+
+        assertFalse(completableFuture.isDone(), "future shouldn't be done yet");
+        assertFalse(hasRun.get(), "runnable shouldn't be done yet");
+
+        // run the Runnable we captured earlier
+        runnableArgumentCaptor.getValue().run();
+
+        // verify everything is done now, the get will timeout if it wasn't completed
+        assertTrue(completableFuture.isDone(), "future should be done now");
+        String finishedResult = completableFuture.get(1, TimeUnit.MILLISECONDS);
+        assertEquals(result, finishedResult, "The finished result should be the result passed into the submit method");
         assertTrue(hasRun.get(), "runnable should be done now");
     }
 

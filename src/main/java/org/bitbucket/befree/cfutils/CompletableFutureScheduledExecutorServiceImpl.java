@@ -1,6 +1,11 @@
 package org.bitbucket.befree.cfutils;
 
-import java.util.concurrent.*;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Implementation of the {@link CompletableFutureScheduledExecutorService}. Each method will wrap the given
