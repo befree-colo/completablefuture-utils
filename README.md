@@ -34,7 +34,7 @@ Here is an example:
   // Then wrap it with the improved implementation
   CompletableFutureExecutorService completableFutureExecutorService = new CompletableFutureExecutorServiceImpl(executorService);
   
-  // no use the wrapped service instead of the legacy one
+  // Now use the wrapped service instead of the legacy one
   CompletableFuture<?> completableFuture = completableFutureExecutorService.submit(() -> System.out.println("Hello World!"));
   System.out.println("Started runnable");
   completableFuture.whenComplete((v, ex) -> System.out.println("whenComplete works!"));
