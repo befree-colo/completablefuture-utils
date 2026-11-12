@@ -1,12 +1,12 @@
 # CompletableFuture Utils
 
 ## Overview
-The Java [ExecutorService](https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/concurrent/ExecutorService.html)
-and [ScheduledExecutorService](https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/concurrent/ScheduledExecutorService.html)
+The Java [ExecutorService](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/ExecutorService.html)
+and [ScheduledExecutorService](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/ScheduledExecutorService.html)
 interfaces have a lot of great uses, however
-they downside is they were added in JDK 5. At that time, [java.util.Future](https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/concurrent/Future.html)
-was the the only thing around and
-[java.util.concurrent.CompletableFuture](https://docs.oracle.com/en/java/javase/11/docs/api/java.base/java/util/concurrent/CompletableFuture.html)
+the downside is they were added in JDK 5. At that time, [java.util.Future](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/Future.html)
+was the only thing around and
+[java.util.concurrent.CompletableFuture](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/CompletableFuture.html)
 wasn't introduced until Java 8. CompletableFutures are way more powerful
 than the basic Future interface and so it is desirable to have versions of the services that return CompletableFutures
 instead.
@@ -18,10 +18,13 @@ an identical method signature except it returns CompletableFutures instead.
 **Note:** Unlike other wrapper services, the ones in this library do not spin up any additional threads to poll
 the Future to determine when it is finished. 
 
+## Requirements
+Java 25. The Gradle toolchain will use an installed JDK 25 even if your default `java` is older.
+
 ## Building the jar file
 After cloning the repository simply run
 ```
-gradlew jar
+./gradlew jar
 ```
 
 ## Usage

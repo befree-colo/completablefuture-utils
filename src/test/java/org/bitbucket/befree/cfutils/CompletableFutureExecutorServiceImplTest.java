@@ -145,8 +145,8 @@ class CompletableFutureExecutorServiceImplTest {
 
         assertFalse(completableFuture.isDone(), "future shouldn't be done yet");
 
-        // run the runnable we captured earlier, which shouldn't throw any exceptions
-        runnableArgumentCaptor.getValue().run();
+        // run the runnable we captured earlier; the failure is rethrown so the underlying Future records it too
+        assertThrows(IllegalStateException.class, () -> runnableArgumentCaptor.getValue().run());
 
         // verify is done now, the get will timeout if it wasn't completed
         assertTrue(completableFuture.isDone(), "future should be done now");
@@ -225,5 +225,25 @@ class CompletableFutureExecutorServiceImplTest {
             assertEquals(ExecutionException.class, e.getClass(), "Not expected exception type");
             assertEquals(IllegalStateException.class, e.getCause().getClass(), "Cause not the expected type");
         }
+    }
+
+    @Test
+    void testSubmitWithRunnableThatThrowsError() {
+        Future<?> mockFuture = mock(Future.class);
+        doReturn(mockFuture).when(mockExecSvc).submit(any(Runnable.class));
+
+        CompletableFuture<?> completableFuture = classUnderTest.submit((Runnable) () -> {
+            throw new AssertionError("test");
+        });
+
+        ArgumentCaptor<Runnable> runnableArgumentCaptor = ArgumentCaptor.forClass(Runnable.class);
+        verify(mockExecSvc).submit(runnableArgumentCaptor.capture());
+
+        assertThrows(AssertionError.class, () -> runnableArgumentCaptor.getValue().run());
+
+        // an Error must still complete the future, otherwise callers would wait forever
+        assertTrue(completableFuture.isCompletedExceptionally(), "future should have completed exceptionally");
+        ExecutionException e = assertThrows(ExecutionException.class, () -> completableFuture.get(1, TimeUnit.MILLISECONDS));
+        assertEquals(AssertionError.class, e.getCause().getClass(), "Cause not the expected type");
     }
 }

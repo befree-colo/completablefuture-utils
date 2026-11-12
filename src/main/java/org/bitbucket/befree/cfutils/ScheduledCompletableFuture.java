@@ -15,7 +15,8 @@ public final class ScheduledCompletableFuture<T> extends CompletableFuture<T> im
     private final ScheduledFuture<?> scheduledFuture;
 
     /**
-     * No arg constructor, first call needs to be setScheduledFuture before running anything else
+     * @param scheduledFutureSupplier receives this future and must schedule the work, returning the resulting
+     *                                {@link ScheduledFuture}
      */
     public ScheduledCompletableFuture(final Function<CompletableFuture<T>, ScheduledFuture<?>> scheduledFutureSupplier) {
         scheduledFuture = scheduledFutureSupplier.apply(this);
@@ -46,11 +47,9 @@ public final class ScheduledCompletableFuture<T> extends CompletableFuture<T> im
     public int compareTo(Delayed other) {
         if (other == this) // compare zero if same object
             return 0;
-        if (other instanceof ScheduledCompletableFuture) {
-            ScheduledCompletableFuture x = (ScheduledCompletableFuture) other;
+        if (other instanceof ScheduledCompletableFuture<?> x) {
             return scheduledFuture.compareTo(x.scheduledFuture);
         }
-        long diff = getDelay(NANOSECONDS) - other.getDelay(NANOSECONDS);
-        return (diff < 0) ? -1 : (diff > 0) ? 1 : 0;
+        return Long.compare(getDelay(NANOSECONDS), other.getDelay(NANOSECONDS));
     }
 }
