@@ -11,7 +11,7 @@ public final class FutureWrappingCompletableFuture<T> extends CompletableFuture<
     private final Future<?> future;
 
     /**
-     * No arg constructor, first call needs to be setScheduledFuture before running anything else
+     * @param futureSupplier receives this future and must submit the work, returning the resulting {@link Future}
      */
     public FutureWrappingCompletableFuture(final Function<CompletableFuture<T>, Future<?>> futureSupplier) {
         future = futureSupplier.apply(this);

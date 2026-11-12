@@ -9,6 +9,9 @@ import java.util.concurrent.Future;
 /**
  * Returns {@link CompletableFuture}s instead of the hard to use {@link Future} objects. This implementation
  * does not require any additional threads.
+ * <p>
+ * Calling cancel on the returned {@link CompletableFuture} is passed through to the original {@link Future}, so
+ * {@code cancel(true)} will interrupt a running task.
  */
 public class CompletableFutureExecutorServiceImpl implements CompletableFutureExecutorService {
 
@@ -33,9 +36,9 @@ public class CompletableFutureExecutorServiceImpl implements CompletableFutureEx
                         T result = command.call();
                         f.complete(result);
                         return result;
-                    } catch (final Exception e) {
-                        f.completeExceptionally(e);
-                        throw e;
+                    } catch (final Throwable t) {
+                        f.completeExceptionally(t);
+                        throw t;
                     }
                 }));
     }
@@ -47,8 +50,9 @@ public class CompletableFutureExecutorServiceImpl implements CompletableFutureEx
                     try {
                         command.run();
                         f.complete(result);
-                    } catch (final Exception e) {
-                        f.completeExceptionally(e);
+                    } catch (final Throwable t) {
+                        f.completeExceptionally(t);
+                        throw t;
                     }
                 }));
     }
@@ -60,8 +64,9 @@ public class CompletableFutureExecutorServiceImpl implements CompletableFutureEx
                     try {
                         command.run();
                         f.complete(null);
-                    } catch (final Exception e) {
-                        f.completeExceptionally(e);
+                    } catch (final Throwable t) {
+                        f.completeExceptionally(t);
+                        throw t;
                     }
                 }));
     }
