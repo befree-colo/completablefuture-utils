@@ -14,6 +14,10 @@ import java.util.concurrent.TimeUnit;
  * given Runnable and Callable objects to complete when they are finished.
  * <p>
  * Calling cancel on the returned {@link CompletableFuture} is passed through to the original {@link Future}
+ * <p>
+ * Periodic tasks follow the same semantics as {@link ScheduledExecutorService}: the returned future never completes
+ * normally. It only completes when it is cancelled, or exceptionally if an execution of the task throws, in which
+ * case subsequent executions are suppressed.
  */
 public class CompletableFutureScheduledExecutorServiceImpl implements CompletableFutureScheduledExecutorService {
 
@@ -37,8 +41,9 @@ public class CompletableFutureScheduledExecutorServiceImpl implements Completabl
                     try {
                         command.run();
                         f.complete(null);
-                    } catch (final Exception e) {
-                        f.completeExceptionally(e);
+                    } catch (final Throwable t) {
+                        f.completeExceptionally(t);
+                        throw t;
                     }
                 }, delay, unit));
     }
@@ -51,9 +56,9 @@ public class CompletableFutureScheduledExecutorServiceImpl implements Completabl
                         V result = callable.call();
                         f.complete(result);
                         return result;
-                    } catch (final Exception e) {
-                        f.completeExceptionally(e);
-                        throw e;
+                    } catch (final Throwable t) {
+                        f.completeExceptionally(t);
+                        throw t;
                     }
                 }, delay, unit));
     }
@@ -61,26 +66,27 @@ public class CompletableFutureScheduledExecutorServiceImpl implements Completabl
     @Override
     public ScheduledCompletableFuture<?> scheduleAtFixedRate(Runnable command, long initialDelay, long period, TimeUnit unit) {
         return new ScheduledCompletableFuture<>(f ->
-                scheduledExecutorService.scheduleAtFixedRate(() -> {
-                    try {
-                        command.run();
-                        f.complete(null);
-                    } catch (final Exception e) {
-                        f.completeExceptionally(e);
-                    }
-                }, initialDelay, period, unit));
+                scheduledExecutorService.scheduleAtFixedRate(periodic(command, f), initialDelay, period, unit));
     }
 
     @Override
     public ScheduledCompletableFuture<?> scheduleWithFixedDelay(Runnable command, long initialDelay, long delay, TimeUnit unit) {
         return new ScheduledCompletableFuture<>(f ->
-                scheduledExecutorService.scheduleWithFixedDelay(() -> {
-                    try {
-                        command.run();
-                        f.complete(null);
-                    } catch (final Exception e) {
-                        f.completeExceptionally(e);
-                    }
-                }, initialDelay, delay, unit));
+                scheduledExecutorService.scheduleWithFixedDelay(periodic(command, f), initialDelay, delay, unit));
+    }
+
+    /**
+     * Wraps a periodic command. A successful run leaves the future incomplete; a failure completes it exceptionally
+     * and rethrows so the underlying executor stops scheduling further runs.
+     */
+    private static Runnable periodic(Runnable command, CompletableFuture<?> f) {
+        return () -> {
+            try {
+                command.run();
+            } catch (final Throwable t) {
+                f.completeExceptionally(t);
+                throw t;
+            }
+        };
     }
 }

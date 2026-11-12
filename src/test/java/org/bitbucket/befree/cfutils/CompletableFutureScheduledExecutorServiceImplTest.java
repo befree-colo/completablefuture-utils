@@ -15,6 +15,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -122,8 +123,8 @@ class CompletableFutureScheduledExecutorServiceImplTest {
 
         assertFalse(completableFuture.isDone(), "future shouldn't be done yet");
 
-        // run the runnable we captured earlier, which shouldn't throw any exceptions
-        runnableArgumentCaptor.getValue().run();
+        // run the runnable we captured earlier; the failure is rethrown so the underlying Future records it too
+        assertThrows(IllegalStateException.class, () -> runnableArgumentCaptor.getValue().run());
 
         // verify is done now, the get will timeout if it wasn't completed
         assertTrue(completableFuture.isDone(), "future should be done now");
@@ -209,40 +210,126 @@ class CompletableFutureScheduledExecutorServiceImplTest {
     }
 
     @Test
-    void scheduleAtFixedRateWithRunnableThatHasException() {
-        AtomicBoolean hasRun = new AtomicBoolean(false);
+    void testScheduleWithRunnableThatThrowsError() {
+        ScheduledFuture<?> mockSchedFuture = mock(ScheduledFuture.class);
+        doReturn(mockSchedFuture).when(mockSchedExecSvc).schedule(any(Runnable.class), eq(SCHEDULE_DELAY_MS), eq(TimeUnit.MILLISECONDS));
 
-        ScheduledFuture mockSchedFuture = mock(ScheduledFuture.class);
-        when(mockSchedFuture.getDelay(TimeUnit.SECONDS)).thenReturn(SCHED_FUTURE_DELAY);
-        doReturn(mockSchedFuture).when(mockSchedExecSvc).scheduleAtFixedRate(any(Runnable.class),
-                eq(SCHEDULE_DELAY_MS), eq(SCHEDULE_PERIOD_MS), eq(TimeUnit.MILLISECONDS));
+        ScheduledCompletableFuture<Void> completableFuture = classUnderTest.schedule((Runnable) () -> {
+            throw new AssertionError("test");
+        }, SCHEDULE_DELAY_MS, TimeUnit.MILLISECONDS);
 
-        // run the method under test
-        ScheduledCompletableFuture<?> completableFuture = classUnderTest.scheduleAtFixedRate(() -> hasRun.set(true),
-                SCHEDULE_DELAY_MS, SCHEDULE_PERIOD_MS, TimeUnit.MILLISECONDS);
-
-        // verify the delay is coming through
-        assertEquals(SCHED_FUTURE_DELAY, completableFuture.getDelay(TimeUnit.SECONDS));
-
-        // capture the Runnable
         ArgumentCaptor<Runnable> runnableArgumentCaptor = ArgumentCaptor.forClass(Runnable.class);
-        verify(mockSchedExecSvc).scheduleAtFixedRate(runnableArgumentCaptor.capture(), eq(SCHEDULE_DELAY_MS),
-                eq(SCHEDULE_PERIOD_MS), eq(TimeUnit.MILLISECONDS));
+        verify(mockSchedExecSvc).schedule(runnableArgumentCaptor.capture(), eq(SCHEDULE_DELAY_MS), eq(TimeUnit.MILLISECONDS));
 
-        assertFalse(completableFuture.isDone(), "future shouldn't be done yet");
-        assertFalse(hasRun.get(), "callable shouldn't be done yet");
+        assertThrows(AssertionError.class, () -> runnableArgumentCaptor.getValue().run());
 
-        // pretend we're the executor and run the Runnable we captured earlier
-        runnableArgumentCaptor.getValue().run();
-
-        // verify everything is done now, the get will timeout if it wasn't completed
-        assertTrue(completableFuture.isDone(), "future should be done now");
-        assertFalse(completableFuture.isCancelled(), "shouldn't have canceled");
-        assertFalse(completableFuture.isCompletedExceptionally(), "shouldn't complete exceptionally");
-        assertTrue(hasRun.get(), "runnable should be done now");
+        // an Error must still complete the future, otherwise callers would wait forever
+        assertTrue(completableFuture.isCompletedExceptionally(), "future should have completed exceptionally");
+        ExecutionException e = assertThrows(ExecutionException.class, () -> completableFuture.get(1, TimeUnit.MILLISECONDS));
+        assertEquals(AssertionError.class, e.getCause().getClass(), "Cause not the expected type");
     }
 
     @Test
-    void scheduleWithFixedDelay() {
+    void testScheduleAtFixedRateStaysIncompleteWhileRunsSucceed() {
+        stubPeriodic(true);
+        AtomicInteger runCount = new AtomicInteger();
+        ScheduledCompletableFuture<?> completableFuture = classUnderTest.scheduleAtFixedRate(runCount::incrementAndGet,
+                SCHEDULE_DELAY_MS, SCHEDULE_PERIOD_MS, TimeUnit.MILLISECONDS);
+        Runnable periodicTask = capturePeriodic(true);
+
+        periodicTask.run();
+        periodicTask.run();
+
+        assertEquals(2, runCount.get(), "runnable should have run twice");
+        assertFalse(completableFuture.isDone(), "periodic future should never complete normally");
+    }
+
+    @Test
+    void testScheduleAtFixedRateWithRunnableThatHasException() {
+        stubPeriodic(true);
+        ScheduledCompletableFuture<?> completableFuture = classUnderTest.scheduleAtFixedRate(() -> {
+            throw new IllegalStateException("test");
+        }, SCHEDULE_DELAY_MS, SCHEDULE_PERIOD_MS, TimeUnit.MILLISECONDS);
+        Runnable periodicTask = capturePeriodic(true);
+
+        // must rethrow so the executor suppresses further runs
+        assertThrows(IllegalStateException.class, periodicTask::run);
+
+        assertTrue(completableFuture.isCompletedExceptionally(), "future should have completed exceptionally");
+        ExecutionException e = assertThrows(ExecutionException.class, () -> completableFuture.get(1, TimeUnit.MILLISECONDS));
+        assertEquals(IllegalStateException.class, e.getCause().getClass(), "Cause not the expected type");
+    }
+
+    @Test
+    void testScheduleWithFixedDelayStaysIncompleteWhileRunsSucceed() {
+        stubPeriodic(false);
+        AtomicInteger runCount = new AtomicInteger();
+        ScheduledCompletableFuture<?> completableFuture = classUnderTest.scheduleWithFixedDelay(runCount::incrementAndGet,
+                SCHEDULE_DELAY_MS, SCHEDULE_PERIOD_MS, TimeUnit.MILLISECONDS);
+        Runnable periodicTask = capturePeriodic(false);
+
+        periodicTask.run();
+        periodicTask.run();
+
+        assertEquals(2, runCount.get(), "runnable should have run twice");
+        assertFalse(completableFuture.isDone(), "periodic future should never complete normally");
+    }
+
+    @Test
+    void testScheduleWithFixedDelayWithRunnableThatHasException() {
+        stubPeriodic(false);
+        ScheduledCompletableFuture<?> completableFuture = classUnderTest.scheduleWithFixedDelay(() -> {
+            throw new IllegalStateException("test");
+        }, SCHEDULE_DELAY_MS, SCHEDULE_PERIOD_MS, TimeUnit.MILLISECONDS);
+        Runnable periodicTask = capturePeriodic(false);
+
+        assertThrows(IllegalStateException.class, periodicTask::run);
+
+        assertTrue(completableFuture.isCompletedExceptionally(), "future should have completed exceptionally");
+    }
+
+    @Test
+    void testCancelingPeriodicTaskCancelsUnderlyingFuture() {
+        ScheduledFuture<?> mockSchedFuture = mock(ScheduledFuture.class);
+        when(mockSchedFuture.cancel(true)).thenReturn(true);
+        doReturn(mockSchedFuture).when(mockSchedExecSvc).scheduleAtFixedRate(any(Runnable.class),
+                eq(SCHEDULE_DELAY_MS), eq(SCHEDULE_PERIOD_MS), eq(TimeUnit.MILLISECONDS));
+
+        ScheduledCompletableFuture<?> completableFuture = classUnderTest.scheduleAtFixedRate(() -> { },
+                SCHEDULE_DELAY_MS, SCHEDULE_PERIOD_MS, TimeUnit.MILLISECONDS);
+
+        assertTrue(completableFuture.cancel(true), "cancel should succeed");
+        verify(mockSchedFuture).cancel(true);
+        assertTrue(completableFuture.isCancelled(), "future should be cancelled");
+    }
+
+    /**
+     * Makes the mock executor return a ScheduledFuture from scheduleAtFixedRate (fixedRate=true) or
+     * scheduleWithFixedDelay; by default it returns null, which ScheduledCompletableFuture rejects.
+     */
+    private void stubPeriodic(boolean fixedRate) {
+        ScheduledFuture<?> mockSchedFuture = mock(ScheduledFuture.class);
+        if (fixedRate) {
+            doReturn(mockSchedFuture).when(mockSchedExecSvc).scheduleAtFixedRate(any(Runnable.class),
+                    eq(SCHEDULE_DELAY_MS), eq(SCHEDULE_PERIOD_MS), eq(TimeUnit.MILLISECONDS));
+        } else {
+            doReturn(mockSchedFuture).when(mockSchedExecSvc).scheduleWithFixedDelay(any(Runnable.class),
+                    eq(SCHEDULE_DELAY_MS), eq(SCHEDULE_PERIOD_MS), eq(TimeUnit.MILLISECONDS));
+        }
+    }
+
+    /**
+     * Captures the Runnable handed to scheduleAtFixedRate (fixedRate=true) or scheduleWithFixedDelay.
+     */
+    private Runnable capturePeriodic(boolean fixedRate) {
+        ArgumentCaptor<Runnable> captor = ArgumentCaptor.forClass(Runnable.class);
+        if (fixedRate) {
+            verify(mockSchedExecSvc).scheduleAtFixedRate(captor.capture(), eq(SCHEDULE_DELAY_MS),
+                    eq(SCHEDULE_PERIOD_MS), eq(TimeUnit.MILLISECONDS));
+        } else {
+            verify(mockSchedExecSvc).scheduleWithFixedDelay(captor.capture(), eq(SCHEDULE_DELAY_MS),
+                    eq(SCHEDULE_PERIOD_MS), eq(TimeUnit.MILLISECONDS));
+        }
+        return captor.getValue();
     }
 }
