@@ -23,6 +23,23 @@ the Future to determine when it is finished.
 ## Requirements
 Java 25. The Gradle toolchain will use an installed JDK 25 even if your default `java` is older.
 
+## Installation
+The library is published to Maven Central as `com.befreeman:completablefuture-utils`.
+
+Gradle:
+```
+implementation 'com.befreeman:completablefuture-utils:1.0.0'
+```
+
+Maven:
+```
+<dependency>
+  <groupId>com.befreeman</groupId>
+  <artifactId>completablefuture-utils</artifactId>
+  <version>1.0.0</version>
+</dependency>
+```
+
 ## Building the jar file
 After cloning the repository simply run
 ```

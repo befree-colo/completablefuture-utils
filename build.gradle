@@ -2,7 +2,12 @@ plugins {
     id 'java-library'
     id 'idea'
     id 'jacoco'
+    id 'com.vanniktech.maven.publish' version '0.37.0'
 }
+
+group = 'com.befreeman'
+// Releases pass -PreleaseVersion=x.y.z (the release workflow takes it from the git tag)
+version = findProperty('releaseVersion') ?: '1.0.0-SNAPSHOT'
 
 repositories {
     mavenCentral()
@@ -42,4 +47,40 @@ test {
 
 jacoco {
     toolVersion = '0.8.16'
+}
+
+mavenPublishing {
+    publishToMavenCentral()
+    // Central requires signatures; local publishing (publishToMavenLocal) works without a key
+    if (findProperty('signingInMemoryKey') || findProperty('signing.keyId')) {
+        signAllPublications()
+    }
+
+    coordinates(project.group.toString(), 'completablefuture-utils', project.version.toString())
+
+    pom {
+        name = 'CompletableFuture Utils'
+        description = 'Wrappers for ExecutorService and ScheduledExecutorService that return CompletableFutures instead of plain Futures, without extra polling threads.'
+        inceptionYear = '2019'
+        url = 'https://github.com/befree-colo/completablefuture-utils'
+        licenses {
+            license {
+                name = 'MIT License'
+                url = 'https://opensource.org/licenses/MIT'
+                distribution = 'repo'
+            }
+        }
+        developers {
+            developer {
+                id = 'befree'
+                name = 'Brian Freeman'
+                url = 'https://github.com/befree-colo'
+            }
+        }
+        scm {
+            url = 'https://github.com/befree-colo/completablefuture-utils'
+            connection = 'scm:git:https://github.com/befree-colo/completablefuture-utils.git'
+            developerConnection = 'scm:git:ssh://git@github.com/befree-colo/completablefuture-utils.git'
+        }
+    }
 }

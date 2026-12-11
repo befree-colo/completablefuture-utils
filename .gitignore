@@ -9,3 +9,5 @@ build
 *.iml
 *.ipr
 *.iws
+# Local secrets
+.env
