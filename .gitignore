@@ -9,5 +9,9 @@ build
 *.iml
 *.ipr
 *.iws
+
+# VS Code
+.vscode/
+
 # Local secrets
 .env
