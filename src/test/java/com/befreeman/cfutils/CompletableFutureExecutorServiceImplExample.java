@@ -1,4 +1,4 @@
-package org.bitbucket.befree.cfutils;
+package com.befreeman.cfutils;
 
 import org.junit.jupiter.api.Test;
 

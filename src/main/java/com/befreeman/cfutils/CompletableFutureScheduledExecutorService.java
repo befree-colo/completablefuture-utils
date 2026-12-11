@@ -1,4 +1,4 @@
-package org.bitbucket.befree.cfutils;
+package com.befreeman.cfutils;
 
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
