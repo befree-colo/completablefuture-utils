@@ -1,5 +1,7 @@
 # CompletableFuture Utils
 
+[![Build](https://github.com/befree-colo/completablefuture-utils/actions/workflows/build.yml/badge.svg)](https://github.com/befree-colo/completablefuture-utils/actions/workflows/build.yml)
+
 ## Overview
 The Java [ExecutorService](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/ExecutorService.html)
 and [ScheduledExecutorService](https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/concurrent/ScheduledExecutorService.html)
